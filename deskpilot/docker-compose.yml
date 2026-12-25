@@ -1,0 +1,57 @@
+# Run from the workspace root:
+#   docker compose -f deskpilot/docker-compose.yml up --build
+name: deskpilot
+
+services:
+  db:
+    image: postgres:16.3
+    environment:
+      POSTGRES_USER: deskpilot
+      POSTGRES_PASSWORD: deskpilot
+      POSTGRES_DB: deskpilot
+    ports:
+      - "5432:5432"
+    volumes:
+      - deskpilot_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U deskpilot -d deskpilot"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  simulator:
+    image: golang:1.27-alpine
+    working_dir: /sim
+    command: ["go", "run", "simulator.go", "-addr", "0.0.0.0:9090"]
+    volumes:
+      - ../DeskPilot_Starter_Kit:/sim:ro
+    ports:
+      - "9090:9090"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:9090/v1/ledger >/dev/null || exit 1"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: ..
+      dockerfile: deskpilot/Dockerfile
+    environment:
+      DATABASE_URL: postgres://deskpilot:deskpilot@db:5432/deskpilot?sslmode=disable
+      API_ADDR: ":8080"
+      AI_BASE_URL: http://simulator:9090
+      SHOP_BASE_URL: http://simulator:9090
+      INBOX_PATH: /app/data/inbox.json
+      POLICY_NOW: "2026-12-20T10:10:00"
+      LOG_LEVEL: info
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      simulator:
+        condition: service_healthy
+
+volumes:
+  deskpilot_pgdata:

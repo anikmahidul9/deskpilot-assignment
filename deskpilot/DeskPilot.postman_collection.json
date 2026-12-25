@@ -1,0 +1,182 @@
+{
+  "info": {
+    "name": "DeskPilot API",
+    "description": "DeskPilot Customer Support API with AI Assistant. Import into Postman. Base URL defaults to http://127.0.0.1:8080.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8080" },
+    { "key": "message_id", "value": "M-001" },
+    { "key": "awaiting_id", "value": "M-038" },
+    { "key": "new_message_id", "value": "M-9001" }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/healthz", "host": ["{{baseUrl}}"], "path": ["healthz"] },
+        "description": "Returns 200 {\"status\":\"ok\"} when DB is reachable, else 503."
+      }
+    },
+    {
+      "name": "2. Submit Message (POST /messages) - 202",
+      "request": {
+        "method": "POST",
+        "header": [ { "key": "Content-Type", "value": "application/json" } ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message_id\": \"{{new_message_id}}\",\n  \"customer_id\": \"C-001\",\n  \"received_at\": \"2026-12-20T10:00:04\",\n  \"text\": \"Hi, the kettle from DP-1007 arrived broken. I would like a full refund please.\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/messages", "host": ["{{baseUrl}}"], "path": ["messages"] },
+        "description": "Accepts a customer message for async processing. Returns 202 Accepted. Duplicate message_id returns 409."
+      }
+    },
+    {
+      "name": "3. Submit Duplicate Message - 409",
+      "request": {
+        "method": "POST",
+        "header": [ { "key": "Content-Type", "value": "application/json" } ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message_id\": \"M-001\",\n  \"customer_id\": \"C-001\",\n  \"received_at\": \"2026-12-20T10:00:04\",\n  \"text\": \"duplicate should be rejected\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/messages", "host": ["{{baseUrl}}"], "path": ["messages"] },
+        "description": "Demonstrates duplicate message_id rejection (409)."
+      }
+    },
+    {
+      "name": "4. Submit Invalid Message - 400",
+      "request": {
+        "method": "POST",
+        "header": [ { "key": "Content-Type", "value": "application/json" } ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message_id\": \"\",\n  \"customer_id\": \"C-001\",\n  \"received_at\": \"2026-12-20T10:00:04\",\n  \"text\": \"bad payload\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/messages", "host": ["{{baseUrl}}"], "path": ["messages"] },
+        "description": "Demonstrates validation error (400)."
+      }
+    },
+    {
+      "name": "5. List Messages (page/limit)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/messages?page=1&limit=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["messages"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "limit", "value": "20" }
+          ]
+        },
+        "description": "Lists messages in chronological order with pagination."
+      }
+    },
+    {
+      "name": "6. List Messages by Status (awaiting_approval)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/messages?status=awaiting_approval&page=1&limit=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["messages"],
+          "query": [
+            { "key": "status", "value": "awaiting_approval" },
+            { "key": "page", "value": "1" },
+            { "key": "limit", "value": "20" }
+          ]
+        },
+        "description": "Filters by status: queued, running, awaiting_approval, terminal."
+      }
+    },
+    {
+      "name": "7. List Messages by Status (terminal)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/messages?status=terminal&page=1&limit=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["messages"],
+          "query": [
+            { "key": "status", "value": "terminal" },
+            { "key": "page", "value": "1" },
+            { "key": "limit", "value": "20" }
+          ]
+        },
+        "description": "Lists terminal messages."
+      }
+    },
+    {
+      "name": "8. Get Message Detail (full audit)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/messages/{{message_id}}", "host": ["{{baseUrl}}"], "path": ["messages", "{{message_id}}"] },
+        "description": "Full audit view: message, AI suggestion, policy checks, shop action, action attempts, audit events. Change {{message_id}} as needed."
+      }
+    },
+    {
+      "name": "9. Approve Message (awaiting_approval)",
+      "request": {
+        "method": "POST",
+        "header": [ { "key": "Content-Type", "value": "application/json" } ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reviewer\": \"human.reviewer\",\n  \"reason\": \"Verified high-value refund is legitimate\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/messages/{{awaiting_id}}/approve", "host": ["{{baseUrl}}"], "path": ["messages", "{{awaiting_id}}", "approve"] },
+        "description": "Revalidates hard policy rules then executes. Only works for messages in awaiting_approval. Use M-038 or M-039 (M-037 was rejected during API check). Returns 409 on policy conflict or if not reviewable."
+      }
+    },
+    {
+      "name": "10. Reject Message (awaiting_approval)",
+      "request": {
+        "method": "POST",
+        "header": [ { "key": "Content-Type", "value": "application/json" } ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reviewer\": \"human.reviewer\",\n  \"reason\": \"Refund not approved\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/messages/{{awaiting_id}}/reject", "host": ["{{baseUrl}}"], "path": ["messages", "{{awaiting_id}}", "reject"] },
+        "description": "Rejects an awaiting_approval message without executing any shop action. Use a currently awaiting_approval id (M-038/M-039)."
+      }
+    },
+    {
+      "name": "11. Approve Non-Reviewable Message - 409",
+      "request": {
+        "method": "POST",
+        "header": [ { "key": "Content-Type", "value": "application/json" } ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reviewer\": \"human.reviewer\",\n  \"reason\": \"should fail\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/messages/M-005/approve", "host": ["{{baseUrl}}"], "path": ["messages", "M-005", "approve"] },
+        "description": "Demonstrates policy_conflict (409) when message is not awaiting approval."
+      }
+    },
+    {
+      "name": "12. Get Unknown Message - 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/messages/M-999", "host": ["{{baseUrl}}"], "path": ["messages", "M-999"] },
+        "description": "Demonstrates 404 for unknown message id."
+      }
+    },
+    {
+      "name": "13. AI Stats",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/ai/stats", "host": ["{{baseUrl}}"], "path": ["ai", "stats"] },
+        "description": "Operational metrics plus explicit definitions/denominators (including custom degradation metrics)."
+      }
+    }
+  ]
+}
